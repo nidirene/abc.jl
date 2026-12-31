@@ -51,6 +51,8 @@ function read_network(path::AbstractString; check::Bool=true)
             frame_clear(frame)
             output = execute_checked(frame, command)
             ntk = take_current(frame, command, output)
+            # ABC would use the whole path, which then appears in written files.
+            ext == ".aig" && ntk_rename(ntk.ptr, splitext(basename(path))[1])
             warn_about(output, path)
             return ntk
         end
@@ -62,7 +64,8 @@ end
 
 Write a circuit in the format given by the extension; see [`read_network`](@ref).
 `.aig` and `.bench` hold only AIGs, so other networks are converted. `.pla`
-needs a network with at most one level of logic. An existing file is replaced
+needs a network with at most one level of logic. `.v` gains an input named
+`clock` if the network has latches. An existing file is replaced
 only after ABC has written the network successfully.
 """
 function write_network(path::AbstractString, ntk::Network)

@@ -11,6 +11,12 @@ s = stats(ADDER)
     @test isproved(cec(ADDER, read_network(path)))
 end
 
+@testset "AIGER files are named after the file" begin
+    write_network(joinpath(DIR, "my_adder.aig"), ADDER)
+    write_network(joinpath(DIR, "named.v"), read_network(joinpath(DIR, "my_adder.aig")))
+    @test occursin("module my_adder", read(joinpath(DIR, "named.v"), String))
+end
+
 @testset "PLA" begin
     path = save("and.pla", ".i 2\n.o 1\n11 1\n.e\n")
     @test simulate(read_network(path), [true, true]) == [true]

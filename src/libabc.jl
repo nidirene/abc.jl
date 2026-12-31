@@ -59,6 +59,14 @@ end
 object_name(obj::Ptr0) = unsafe_string(@ccall libabc.Abc_ObjName(obj::Ptr0)::Cstring)
 object_names(v::Ptr0) = String[object_name(o) for o in vec_items(v)]
 
+# ABC has no function for this. It owns the string and releases it with `free`.
+function ntk_rename(ntk::Ptr0, name::String)
+    field = Ptr{Ptr{Cchar}}(ntk + fieldoffset(NtkHeader, 3))
+    Libc.free(unsafe_load(field))
+    unsafe_store!(field, @ccall strdup(name::Cstring)::Ptr{Cchar})
+    return nothing
+end
+
 ntk_dup(ntk::Ptr0) = @ccall libabc.Abc_NtkDup(ntk::Ptr0)::Ptr0
 ntk_delete(ntk::Ptr0) = @ccall libabc.Abc_NtkDelete(ntk::Ptr0)::Cvoid
 ntk_strash(ntk::Ptr0) =

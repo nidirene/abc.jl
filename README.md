@@ -35,6 +35,7 @@ macOS, not Windows.
 | Task | Functions |
 |---|---|
 | Files (`.aig`, `.blif`, `.v`, `.bench`, `.eqn`, `.pla`) | `read_network`, `write_network` |
+| Building and inspecting circuits in Julia | `Circuit`, `input!`, `latch!`, `next!`, `output!`, `mux`, `gates` |
 | AIG optimization | `strash`, `balance`, `rewrite`, `refactor`, `resub`, `fraig` |
 | Technology mapping | `map_lut`, `load_library`, `map_cells` |
 | Inspection | `stats`, `input_names`, `output_names`, `initial_state`, `simulate` |
@@ -42,6 +43,36 @@ macOS, not Windows.
 | Equivalence checking | `cec` (combinational), `dsec` (sequential) |
 | Model checking | `bmc`, `pdr`, `replay` |
 | Any other ABC command | `run_command`, `current_network` |
+
+### Building circuits in Julia
+
+```julia
+c = Circuit("full_adder")
+a, b, cin = input!(c, "a"), input!(c, "b"), input!(c, "cin")
+output!(c, "sum", a ⊻ b ⊻ cin)
+output!(c, "cout", (a & b) | (cin & (a ⊻ b)))
+ntk = Network(c)
+```
+
+Latches are created first and connected afterwards, so they can feed back:
+
+```julia
+c = Circuit("toggle")
+en = input!(c, "en")
+q = latch!(c, "q"; init=false)    # or true, or missing if undefined
+next!(q, q ⊻ en)
+output!(c, "out", q)
+```
+
+`Circuit(ntk)` goes the other way and copies any network into Julia, where you can
+extend it or walk its AND gates in dependency order:
+
+```julia
+for g in gates(Circuit(ntk))
+    x, y = g.inputs
+    println(nodeid(g.output), " = ", x, " & ", y)
+end
+```
 
 ### Mapping
 

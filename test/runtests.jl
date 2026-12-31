@@ -13,7 +13,7 @@ number(b) = sum(Int(v) << (i - 1) for (i, v) in enumerate(b))
 kind(ntk) = stats(ntk).kind
 
 @testset "LogicSynthesis" begin
-    @testset "$f" for f in ("io", "synthesis", "mapping", "verification", "sequential", "session")
+    @testset "$f" for f in ("io", "synthesis", "mapping", "verification", "sequential", "circuit", "session")
         # `Pkg.test(test_args=["io"])` runs only the named files.
         (isempty(ARGS) || f in ARGS) && include("test_$f.jl")
     end

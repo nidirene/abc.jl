@@ -17,6 +17,8 @@ export strash, balance, rewrite, refactor, resub, fraig, map_lut, map_cells
 export stats, input_names, output_names, simulate, cec, isproved
 export scleanup, scorr, retime, zero_init, initial_state
 export ModelCheckResult, Trace, bmc, pdr, dsec, replay
+export Circuit, Signal, input!, latch!, next!, output!, mux
+export inputs, outputs, latches, gates, nodeid, isinverted
 export run_command, current_network
 
 include("libabc.jl")
@@ -26,5 +28,6 @@ include("io.jl")
 include("synthesis.jl")
 include("verification.jl")
 include("sequential.jl")
+include("circuit.jl")
 
 end
