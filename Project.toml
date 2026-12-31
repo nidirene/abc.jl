@@ -1,0 +1,18 @@
+name = "LogicSynthesis"
+uuid = "47a71755-b125-48b7-ad99-20b1070a2b75"
+version = "0.1.0"
+authors = ["Nasser Idirene"]
+
+[deps]
+ABC_jll = "73717f16-8662-5d85-9e79-a3c1fc1c8861"
+
+[compat]
+ABC_jll = "~1.1.2"
+Test = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
