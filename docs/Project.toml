@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+LogicSynthesis = "47a71755-b125-48b7-ad99-20b1070a2b75"
+
+[sources]
+LogicSynthesis = {path = ".."}
+
+[compat]
+Documenter = "1"

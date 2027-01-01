@@ -18,6 +18,14 @@ isproved(cec(ntk, opt))   # formally equivalent?
 write_network("adder_opt.aig", opt)
 ```
 
+The [documentation](docs/src/index.md) has a tutorial, guides and a reference. To
+build it as a website in `docs/build`:
+
+```
+julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+julia --project=docs docs/make.jl
+```
+
 ## Installation
 
 The package is not registered. From a local copy:
@@ -36,12 +44,14 @@ macOS, not Windows.
 |---|---|
 | Files (`.aig`, `.blif`, `.v`, `.bench`, `.eqn`, `.pla`) | `read_network`, `write_network` |
 | Building and inspecting circuits in Julia | `Circuit`, `input!`, `latch!`, `next!`, `output!`, `mux`, `gates` |
-| AIG optimization | `strash`, `balance`, `rewrite`, `refactor`, `resub`, `fraig` |
+| AIG optimization | `strash`, `balance`, `rewrite`, `refactor`, `resub`, `orchestrate`, `deepsyn`, `fraig` |
+| Searching for the best size and depth | `explore` |
 | Technology mapping | `map_lut`, `load_library`, `map_cells` |
 | Inspection | `stats`, `input_names`, `output_names`, `initial_state`, `simulate` |
 | Sequential synthesis | `scleanup`, `scorr`, `retime`, `zero_init` |
 | Equivalence checking | `cec` (combinational), `dsec` (sequential) |
 | Model checking | `bmc`, `pdr`, `replay` |
+| Checking proofs independently | `check_certificate`, `obligation` |
 | Any other ABC command | `run_command`, `current_network` |
 
 ### Building circuits in Julia
@@ -74,10 +84,21 @@ for g in gates(Circuit(ntk))
 end
 ```
 
+### Searching for better results
+
+```julia
+deepsyn(ntk; seconds=10)          # the smallest circuit it can find
+found = explore(ntk; seconds=30)  # the best trade-offs, from smallest to fastest
+found[1].network, found[1].recipe
+
+explore(ntk; mapper = n -> map_lut(n, 6))   # optimize for LUTs instead
+```
+
 ### Mapping
 
 ```julia
 map_lut(opt, 6)                   # 6-input look-up tables
+map_lut(opt, 6; effort=:high)     # slower, never worse
 
 load_library("cells.lib")         # Liberty or .genlib
 mapped = map_cells(opt)
@@ -117,6 +138,7 @@ bmc(ntk, 20)                  # look for a violation within 20 cycles
 r = pdr(ntk; timeout=60)      # prove that none exists, or find one
 r.status                      # :proved, :falsified or :undecided
 replay(ntk, r.trace)          # when falsified: output values of each cycle
+check_certificate(ntk, r.certificate)   # when proved: verify the proof
 ```
 
 Latches with no defined initial value may start at either value in `bmc` and
@@ -135,6 +157,8 @@ run_command("read_blif a.blif; print_stats")  # returns the printed text
 - **ABC can abort the process.** ABC asserts on some invalid input. Files are
   therefore tried in a separate process first (disable with `check=false`), but
   raw commands have no such protection.
+- **Raw `&` commands change initial values.** They make every latch start at 0 and
+  invert those that started at 1. Apply `zero_init` first if there are latches.
 - **Calls run one at a time.** ABC keeps global state, so a lock serializes
   calls. Using the package from several tasks is safe but not faster.
 - **Output is captured by redirecting the process's standard streams.** Text

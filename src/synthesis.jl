@@ -61,14 +61,54 @@ Merge functionally equivalent AIG nodes, proven equal by SAT. Uses ABC's
 fraig(ntk::Network) = aig_command(ntk, "ifraig")
 
 """
-    map_lut(ntk, k=6; area=false) -> Network
+    orchestrate(ntk; zero_cost=false) -> Network
+
+Reduce AIG size by choosing between rewriting, refactoring and resubstitution at
+each node. `zero_cost` also accepts replacements that save nothing.
+"""
+orchestrate(ntk::Network; zero_cost::Bool=false) =
+    aig_command(ntk, "orchestrate" * flag(zero_cost, "-z -Z"))
+
+"""
+    deepsyn(ntk; seconds=10, seed=0) -> Network
+
+Reduce AIG size by repeated resynthesis, for about `seconds` of processor time.
+Usually the smallest result of all the optimizations here, but it may have more
+levels. Stops early if it finds no improvement for a long time. Different seeds
+(0 to 100) search differently.
+"""
+function deepsyn(ntk::Network; seconds::Real=10, seed::Integer=0)
+    seconds > 0 || throw(ArgumentError("seconds must be positive"))
+    0 <= seed <= 100 || throw(ArgumentError("seed must be between 0 and 100"))
+    initial = with_network((_, ptr) -> ntk_initial_values(ptr), ntk)
+    command = "&get -n; &deepsyn -T $(ceil(Int, seconds)) -S $seed; &put"
+    # ABC's `&` commands make all latches start at 0, and invert those that start
+    # at 1. Hide the initial values from them.
+    isempty(initial) || (command = "init -z; $command; init -S $initial")
+    return aig_command(ntk, command)
+end
+
+"""
+    map_lut(ntk, k=6; area=false, effort=:normal) -> Network
 
 Map to look-up tables with at most `k` inputs (2 to 16). Minimizes depth first,
-or area if `area` is set.
+or the number of tables if `area` is set.
+
+`effort=:high` also tries mapping from several equivalent structures at once and
+simplifying the result, and keeps the best outcome. It is slower and never worse.
 """
-function map_lut(ntk::Network, k::Integer=6; area::Bool=false)
+function map_lut(ntk::Network, k::Integer=6; area::Bool=false, effort::Symbol=:normal)
     2 <= k <= 16 || throw(ArgumentError("k must be between 2 and 16"))
-    aig_command(ntk, "if -K $k" * flag(area, "-a"))
+    effort in (:normal, :high) || throw(ArgumentError("effort must be :normal or :high"))
+    map_once = "if -K $k" * flag(area, "-a")
+    effort === :normal && return aig_command(ntk, map_once)
+    improve = "dch; $map_once; mfs2 -a"
+    results = [aig_command(ntk, command)
+               for command in (map_once, improve, "$improve; strash; $improve")]
+    return argmin(results) do result
+        s = stats(result)
+        area ? (s.nodes, s.levels) : (s.levels, s.nodes)
+    end
 end
 
 """

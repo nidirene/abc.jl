@@ -91,15 +91,33 @@ Base.show(io::IO, t::Trace) =
     print(io, "Trace(", repr(t.output), ", ", length(t.inputs), " cycles)")
 
 """
+    Certificate
+
+Evidence for a proof by [`pdr`](@ref), which [`check_certificate`](@ref) can verify
+without trusting `pdr`. It states that in every cycle after the first, the latches
+satisfy all `clauses`. A clause is a list of `latch => value` pairs of which at
+least one holds.
+"""
+struct Certificate
+    clauses::Vector{Vector{Pair{String,Bool}}}
+end
+
+Base.show(io::IO, c::Certificate) =
+    print(io, "Certificate(", length(c.clauses), " clauses)")
+
+"""
     ModelCheckResult
 
 Outcome of [`bmc`](@ref), [`pdr`](@ref) or [`dsec`](@ref). `status` is `:proved`,
 `:falsified` or `:undecided`. `trace` is the [`Trace`](@ref) when falsified.
+`certificate` is the [`Certificate`](@ref) when proved by `pdr`.
 """
 struct ModelCheckResult
     status::Symbol
     trace::Union{Nothing,Trace}
+    certificate::Union{Nothing,Certificate}
 end
+ModelCheckResult(status, trace) = ModelCheckResult(status, trace, nothing)
 
 isproved(result::ModelCheckResult) = result.status === :proved
 
@@ -134,9 +152,26 @@ find a run in which one does. Outputs are "bad" signals that should stay 0.
 
 `:undecided` means that the `timeout` in seconds was reached (`nothing` for no
 limit). Latches with undefined initial values may start at either value.
+
+A proof comes with a `certificate`, which [`check_certificate`](@ref) verifies
+independently.
 """
-pdr(ntk::Network; timeout::Union{Nothing,Real}=60) =
-    check_outputs(ntk, "pdr" * timeout_flag(timeout))
+function pdr(ntk::Network; timeout::Union{Nothing,Real}=60)
+    limit = timeout_flag(timeout)
+    if with_network((_, p) -> latch_count(p) == 0, ntk)
+        # Needs no invariant, and ABC can crash when asked to write one.
+        result = check_outputs(ntk, "pdr" * limit)
+        isproved(result) || return result
+        return ModelCheckResult(:proved, nothing, Certificate([]))
+    end
+    mktempdir() do dir
+        path = joinpath(dir, "invariant.pla")
+        result = check_outputs(ntk, "pdr -d -e -I $(quote_path(path))" * limit)
+        isproved(result) || return result
+        names, initial = with_network((_, p) -> (latch_names(p), ntk_initial_values(p)), ntk)
+        return ModelCheckResult(:proved, nothing, read_certificate(path, names, initial))
+    end
+end
 
 function check_outputs(ntk::Network, command)
     with_network(ntk) do frame, ptr
